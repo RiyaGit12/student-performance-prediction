@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Performance Prediction System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <h1 class="logo">📚 Student Performance Prediction</h1>
+            <div class="nav-right">
+                <ul class="nav-links">
+                    <li><a href="#prediction" class="active" onclick="switchTab(event, 'prediction')">Single Prediction</a></li>
+                    <li><a href="#batch" onclick="switchTab(event, 'batch')">Batch Prediction</a></li>
+                    <li><a href="#stats" onclick="switchTab(event, 'stats')">Statistics</a></li>
+                </ul>
+                <div class="user-info">
+                    <span class="user-label">👤 {{ user }} ({{ role }})</span>
+                    <a href="/logout" class="logout-btn">Logout</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <!-- Single Prediction Tab -->
+        <div id="prediction" class="tab-content active">
+            <div class="card">
+                <h2>Single Student Prediction</h2>
+                <p class="subtitle">Enter student details to predict math score</p>
+                
+                <form id="predictionForm">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="gender">Gender</label>
+                            <select id="gender" name="gender" required>
+                                <option value="">-- Select Gender --</option>
+                                {% for option in categories.gender %}
+                                    <option value="{{ option }}">{{ option | capitalize }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="race_ethnicity">Race/Ethnicity</label>
+                            <select id="race_ethnicity" name="race_ethnicity" required>
+                                <option value="">-- Select Race/Ethnicity --</option>
+                                {% for option in categories.race_ethnicity %}
+                                    <option value="{{ option }}">{{ option | capitalize }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="parental_level_of_education">Parental Education Level</label>
+                            <select id="parental_level_of_education" name="parental_level_of_education" required>
+                                <option value="">-- Select Education Level --</option>
+                                {% for option in categories.parental_level_of_education %}
+                                    <option value="{{ option }}">{{ option | capitalize }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="lunch">Lunch Type</label>
+                            <select id="lunch" name="lunch" required>
+                                <option value="">-- Select Lunch Type --</option>
+                                {% for option in categories.lunch %}
+                                    <option value="{{ option }}">{{ option | capitalize }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="test_preparation_course">Test Preparation Course</label>
+                            <select id="test_preparation_course" name="test_preparation_course" required>
+                                <option value="">-- Select Status --</option>
+                                {% for option in categories.test_preparation_course %}
+                                    <option value="{{ option }}">{{ option | capitalize }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">🔮 Predict Score</button>
+                </form>
+
+                <div id="predictionResult" class="prediction-result hidden">
+                    <div class="result-card">
+                        <h3>Prediction Result</h3>
+                        <div class="score-display">
+                            <span id="scoreValue" class="score-value">--</span>
+                            <span class="score-label">out of 100</span>
+                        </div>
+                        <div class="score-bar">
+                            <div id="scoreBar" class="score-fill"></div>
+                        </div>
+                        <p id="scoreMessage" class="score-message"></p>
+                    </div>
+                </div>
+
+                <div id="errorMessage" class="error-message hidden"></div>
+
+                <!-- Prediction History (merged into main page) -->
+                <div id="predictionHistory" class="card" style="margin-top: 1.5rem;">
+                    <h3>Prediction History</h3>
+                    <p class="subtitle">Stored predictions from the database (most recent first)</p>
+                    <div class="history-table">
+                        <table class="results-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Gender</th>
+                                    <th>Math Score</th>
+                                    <th>Reading Score</th>
+                                    <th>Writing Score</th>
+                                    <th>Prediction</th>
+                                    <th>Timestamp (UTC)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in records %}
+                                <tr>
+                                    <td>{{ row['id'] }}</td>
+                                    <td>{{ row['gender'] or '-' }}</td>
+                                    <td>{{ row['math_score'] if row['math_score'] is not none else '-' }}</td>
+                                    <td>{{ row['reading_score'] if row['reading_score'] is not none else '-' }}</td>
+                                    <td>{{ row['writing_score'] if row['writing_score'] is not none else '-' }}</td>
+                                    <td>{{ row['prediction_result'] }}</td>
+                                    <td>{{ row['timestamp'] }}</td>
+                                </tr>
+                                {% else %}
+                                <tr>
+                                    <td colspan="7">No prediction history found.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Batch Prediction Tab -->
+        <div id="batch" class="tab-content">
+            <div class="card">
+                <h2>Batch Predictions</h2>
+                <p class="subtitle">Upload multiple students for prediction</p>
+                
+                <div class="batch-section">
+                    <h3>Paste JSON Data</h3>
+                    <textarea id="batchJsonInput" class="textarea" placeholder='[
+  {
+    "name": "Student 1",
+    "gender": "female",
+    "race_ethnicity": "group B",
+    "parental_level_of_education": "bachelor\'s degree",
+    "lunch": "standard",
+    "test_preparation_course": "completed"
+  }
+]'></textarea>
+                    <button type="button" class="btn btn-primary" onclick="processBatch()">📊 Process Batch</button>
+                </div>
+
+                <div id="batchResults" class="batch-results hidden">
+                    <h3>Results</h3>
+                    <table class="results-table">
+                        <thead>
+                            <tr>
+                                <th>Student Name</th>
+                                <th>Predicted Score</th>
+                                <th>Performance</th>
+                            </tr>
+                        </thead>
+                        <tbody id="batchResultsBody">
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="batchError" class="error-message hidden"></div>
+            </div>
+        </div>
+
+        <!-- Statistics Tab -->
+        <div id="stats" class="tab-content">
+            <div class="card">
+                <h2>Performance Statistics</h2>
+                <p class="subtitle">Visualize prediction insights</p>
+                
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <h3>Score Ranges</h3>
+                        <canvas id="scoreDistribution"></canvas>
+                    </div>
+                    <div class="stat-card">
+                        <h3>Performance Levels</h3>
+                        <div id="perfLevels" class="perf-levels">
+                            <div class="level excellent">
+                                <span class="level-label">Excellent (90-100)</span>
+                                <span class="level-count" id="excellent">0</span>
+                            </div>
+                            <div class="level good">
+                                <span class="level-label">Good (70-89)</span>
+                                <span class="level-count" id="good">0</span>
+                            </div>
+                            <div class="level average">
+                                <span class="level-label">Average (50-69)</span>
+                                <span class="level-count" id="average">0</span>
+                            </div>
+                            <div class="level poor">
+                                <span class="level-label">Needs Improvement (0-49)</span>
+                                <span class="level-count" id="poor">0</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <p>&copy; 2024 Student Performance Prediction System | Powered by Machine Learning</p>
+    </footer>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
